@@ -61,6 +61,9 @@ Files: [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml); co
 - **Context issue:** `actions/create-github-app-token` deprecated `app-id` (verified in the v3 `action.yml`: `deprecationMessage: Use 'client-id' instead`). Replaced with `client-id: ${{ secrets.RENOVATE_CLIENT_ID }}`; secret `RENOVATE_APP_ID` is no longer used.
 - Both were gaps in what I was told/knew (my earlier plan and docs listed Workflows RW on the App but never scoped the token, and I used the deprecated input), found by running against the real App rather than by validation.
 
+## Iteration 12: remove token permission blocks
+- Removed the `permission-*` inputs from both `create-github-app-token` steps. The tokens now carry whatever the App installation is granted, so the App itself must have Contents, Pull requests, Issues, **Workflows** (write), Metadata, Dependabot alerts (read) and Organization custom properties (read). Trade-off: simpler workflow, but no per-job least-privilege scoping (the discover job's token is as broad as the Renovate job's).
+
 ## Differences at a glance
 | | Iteration 1 | Iteration 2 |
 |---|---|---|

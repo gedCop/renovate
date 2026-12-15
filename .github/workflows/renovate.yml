@@ -47,8 +47,6 @@ jobs:
           client-id: ${{ secrets.RENOVATE_CLIENT_ID }}
           private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
           owner: ${{ env.ORG }}
-          permission-custom-properties-for-organizations: read
-          permission-metadata: read
 
       - name: Find opted-in repositories
         id: discover
@@ -90,14 +88,6 @@ jobs:
           client-id: ${{ secrets.RENOVATE_CLIENT_ID }}
           private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
           owner: ${{ env.ORG }}
-          # Least privilege for Renovate; workflows:write is required to update
-          # workflow files (github-actions manager / digest pinning).
-          permission-contents: write
-          permission-pull-requests: write
-          permission-issues: write
-          permission-workflows: write
-          permission-metadata: read
-          permission-vulnerability-alerts: read
 
       # The action bundles renovatebot/github-action and its config.js (version-matched).
       - name: Run Renovate for ${{ matrix.repository }}
