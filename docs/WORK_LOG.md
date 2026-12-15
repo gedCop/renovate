@@ -40,6 +40,9 @@ Files: [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml); co
 ## Iteration 6: pin action digests
 - Action config (2.1.0, floating tag 2 moved) now extends `helpers:pinGitHubActionDigests` and enables the `github-actions` manager, so workflow action references in opted-in repos are updated and pinned to digests. Validated with `renovate-config-validator`.
 
+## Iteration 7: single grouped PR
+- Action config (`v2.2.0`, floating `v2` moved) extends `group:all`: all updates (including pinned digests) land in one PR per repository. Trade-off: major updates are bundled too; override per repo in `renovate.json` if needed. Validated with `renovate-config-validator`.
+
 ## Differences at a glance
 | | Iteration 1 | Iteration 2 |
 |---|---|---|
