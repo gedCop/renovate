@@ -43,6 +43,11 @@ Files: [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml); co
 ## Iteration 7: single grouped PR
 - Action config (`v2.2.0`, floating `v2` moved) extends `group:all`: all updates (including pinned digests) land in one PR per repository. Trade-off: major updates are bundled too; override per repo in `renovate.json` if needed. Validated with `renovate-config-validator`.
 
+## Iteration 8: separate major and security PRs
+- Replaced `group:all` (`v2.3.0`, `v2` moved). Now: minor/patch/pin/digest updates -> one PR (`minor and patch updates`); major updates -> one PR per dependency, labelled `major`; security fixes (`vulnerabilityAlerts`) -> their own `security updates` PR, labelled `security`.
+- Assumption: read the request as 'major and security PRs are kept separate from minor/patch'. If major updates should instead be disabled, add a `major` rule with `enabled: false`.
+- Security PRs rely on GitHub vulnerability alerts, so the GitHub App needs read access to Dependabot alerts.
+
 ## Differences at a glance
 | | Iteration 1 | Iteration 2 |
 |---|---|---|
