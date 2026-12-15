@@ -37,6 +37,9 @@ Files: [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml); co
 - Inputs: `token`, `repository`, `dry-run`, `log-level`.
 - Workflow now has a single `gedCop/renovate-config-action@v2` step; the separate "Place Renovate config" and direct Renovate steps were removed. `v1` remains tagged but unused.
 
+## Iteration 6: pin action digests
+- Action config (2.1.0, floating tag 2 moved) now extends `helpers:pinGitHubActionDigests` and enables the `github-actions` manager, so workflow action references in opted-in repos are updated and pinned to digests. Validated with `renovate-config-validator`.
+
 ## Differences at a glance
 | | Iteration 1 | Iteration 2 |
 |---|---|---|
