@@ -15,6 +15,10 @@ on:
         type: choice
         options: [info, debug]
         default: info
+      max_parallel:
+        description: 'Max parallel matrix jobs (overrides repo variable RENOVATE_MAX_PARALLEL; default 30)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -63,6 +67,9 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      # Caps concurrent runs to stay under GitHub App primary/secondary rate limits.
+      # Tune via the RENOVATE_MAX_PARALLEL repo variable or the dispatch input.
+      max-parallel: ${{ fromJSON(inputs.max_parallel || vars.RENOVATE_MAX_PARALLEL || '30') }}
       matrix:
         repository: ${{ fromJSON(needs.discover.outputs.repos) }}
     steps:

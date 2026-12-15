@@ -16,3 +16,6 @@ Set the gedCop organization custom property `enable_renovate` to `true` on the r
 3. Add repository secrets `RENOVATE_APP_ID` and `RENOVATE_APP_PRIVATE_KEY`.
 
 See [docs/WORK_LOG.md](docs/WORK_LOG.md) for the build log.
+
+## Rate limiting
+The per-repo matrix runs at most 30 jobs in parallel. Change it with the repo variable `RENOVATE_MAX_PARALLEL` or the `max_parallel` input on manual runs.

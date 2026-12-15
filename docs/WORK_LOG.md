@@ -22,6 +22,11 @@ Files: [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml); co
 - **Removed:** `config.js` from this repo (now only in the action repo).
 - **Validation:** workflow YAML parses.
 
+## Iteration 3: rate-limit control
+- Added `strategy.max-parallel` to the `renovate` matrix, default **30**, to stay under GitHub App primary and secondary rate limits.
+- Tunable without code changes: repo variable `RENOVATE_MAX_PARALLEL` (scheduled runs) or the `max_parallel` input on manual dispatch (takes precedence). Lower it if you see secondary rate-limit / 403 errors; raise it if runs are slow and limits are healthy.
+- Note: a matrix is capped at 256 jobs by GitHub.
+
 ## Differences at a glance
 | | Iteration 1 | Iteration 2 |
 |---|---|---|
