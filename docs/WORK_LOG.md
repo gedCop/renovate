@@ -48,6 +48,10 @@ Files: [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml); co
 - Assumption: read the request as 'major and security PRs are kept separate from minor/patch'. If major updates should instead be disabled, add a `major` rule with `enabled: false`.
 - Security PRs rely on GitHub vulnerability alerts, so the GitHub App needs read access to Dependabot alerts.
 
+## Iteration 9: release-age cooldown
+- `v2.4.0` (`v2` moved): `minimumReleaseAge: '5 days'` with `internalChecksFilter: 'strict'` so no branch/PR is created for a release younger than 5 days. Security updates (`vulnerabilityAlerts.minimumReleaseAge: null`) are exempt so fixes are not delayed. Validated with `renovate-config-validator`.
+- Note: the age check needs the registry to expose release timestamps; datasources without them are not delayed.
+
 ## Differences at a glance
 | | Iteration 1 | Iteration 2 |
 |---|---|---|
