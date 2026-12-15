@@ -1,0 +1,71 @@
+name: Renovate
+
+on:
+  schedule:
+    # Saturday 9pm UTC (GitHub cron is always UTC)
+    - cron: '0 21 * * 6'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (no branches/PRs created)'
+        type: boolean
+        default: false
+      log_level:
+        description: 'Renovate log level'
+        type: choice
+        options: [info, debug]
+        default: info
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+env:
+  ORG: gedCop
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout (for config.js)
+        uses: actions/checkout@v4
+
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.RENOVATE_APP_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          owner: ${{ env.ORG }}
+
+      # Opt-in: only repos whose org custom property enable_renovate == "true".
+      - name: Discover opted-in repositories
+        id: discover
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          repos=$(gh api --paginate "/orgs/${ORG}/properties/values" \
+            --jq '.[] | select(any(.properties[]; .property_name == "enable_renovate" and .value == "true")) | .repository_full_name' \
+            | jq -R -s -c 'split("\n") | map(select(length > 0))')
+          echo "Opted-in repositories: $repos"
+          echo "repos=$repos" >> "$GITHUB_OUTPUT"
+          if [ "$repos" = "[]" ]; then
+            echo "count=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "count=$(echo "$repos" | jq length)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Renovate
+        if: steps.discover.outputs.count != '0'
+        uses: renovatebot/github-action@v48.0.3
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          configurationFile: config.js
+        env:
+          RENOVATE_REPOSITORIES: ${{ steps.discover.outputs.repos }}
+          RENOVATE_DRY_RUN: ${{ inputs.dry_run && 'full' || '' }}
+          LOG_LEVEL: ${{ inputs.log_level || 'info' }}

@@ -1,0 +1,165 @@
+name: Renovate
+
+on:
+  schedule:
+    # Saturday 9pm UTC (GitHub cron is always UTC)
+    - cron: '0 21 * * 6'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (no branches/PRs created)'
+        type: boolean
+        default: false
+      log_level:
+        description: 'Renovate log level'
+        type: choice
+        options: [info, debug]
+        default: info
+      max_parallel:
+        description: 'Max parallel matrix jobs (overrides repo variable RENOVATE_MAX_PARALLEL; default 30)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+env:
+  ORG: gedCop
+
+jobs:
+  # Opt-in: only repos whose org custom property enable_renovate == "true".
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      repos: ${{ steps.discover.outputs.repos }}
+      count: ${{ steps.discover.outputs.count }}
+      started_at: ${{ steps.discover.outputs.started_at }}
+    steps:
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.RENOVATE_APP_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          owner: ${{ env.ORG }}
+
+      - name: Find opted-in repositories
+        id: discover
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          repos=$(gh api --paginate "/orgs/${ORG}/properties/values" \
+            --jq '.[] | select(any(.properties[]; .property_name == "enable_renovate" and .value == "true")) | .repository_full_name' \
+            | jq -R -s -c 'split("\n") | map(select(length > 0))')
+          echo "Opted-in repositories: $repos"
+          echo "repos=$repos" >> "$GITHUB_OUTPUT"
+          echo "count=$(echo "$repos" | jq length)" >> "$GITHUB_OUTPUT"
+          echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Discovery"
+            echo "Repositories with \`enable_renovate=true\` in ${ORG}: **$(echo "$repos" | jq length)**"
+            echo
+            echo "$repos" | jq -r '.[] | "- " + .'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # One isolated job per repository so a failure in one does not affect the others.
+  renovate:
+    needs: discover
+    if: needs.discover.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # Caps concurrent runs to stay under GitHub App primary/secondary rate limits.
+      # Tune via the RENOVATE_MAX_PARALLEL repo variable or the dispatch input.
+      max-parallel: ${{ fromJSON(inputs.max_parallel || vars.RENOVATE_MAX_PARALLEL || '30') }}
+      matrix:
+        repository: ${{ fromJSON(needs.discover.outputs.repos) }}
+    steps:
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.RENOVATE_APP_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          owner: ${{ env.ORG }}
+
+      # The action bundles renovatebot/github-action and its config.js (version-matched).
+      - name: Run Renovate for ${{ matrix.repository }}
+        id: renovate
+        uses: gedCop/renovate-config-action@v2
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          repository: ${{ matrix.repository }}
+          dry-run: ${{ inputs.dry_run }}
+          log-level: ${{ inputs.log_level || 'info' }}
+
+      # Record the outcome and the Renovate PRs created during this run.
+      - name: Record result
+        if: always()
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ matrix.repository }}
+          OUTCOME: ${{ steps.renovate.outcome }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          STARTED_AT: ${{ needs.discover.outputs.started_at }}
+        run: |
+          mkdir -p result
+          if [ "$DRY_RUN" = "true" ]; then
+            prs='[]'
+          else
+            prs=$(gh pr list -R "$REPO" --state all --search "head:renovate/ created:>=${STARTED_AT}" \
+              --json number,title,url --limit 100 || echo '[]')
+          fi
+          jq -n --arg repo "$REPO" --arg outcome "$OUTCOME" --arg dry "$DRY_RUN" --argjson prs "$prs" \
+            '{repo:$repo, outcome:$outcome, dry_run:($dry=="true"), prs:$prs}' > result/result.json
+          echo "artifact=${REPO//\//_}" >> "$GITHUB_ENV"
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: result-${{ env.artifact }}
+          path: result/result.json
+
+  # Aggregates every repository result into the run summary.
+  summary:
+    needs: [discover, renovate]
+    if: always() && needs.discover.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download results
+        uses: actions/download-artifact@v8
+        with:
+          pattern: result-*
+          path: results
+          merge-multiple: false
+
+      - name: Write run summary
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          REPOS: ${{ needs.discover.outputs.repos }}
+        run: |
+          {
+            echo "# Renovate run summary"
+            [ "$DRY_RUN" = "true" ] && echo "> **Dry run:** no branches or PRs were created."
+            echo
+            echo "Discovered **$(echo "$REPOS" | jq length)** opted-in repositories."
+            echo
+            echo "| Repository | Result | PRs created |"
+            echo "|---|---|---|"
+            for repo in $(echo "$REPOS" | jq -r '.[]'); do
+              f="results/result-${repo//\//_}/result.json"
+              if [ -f "$f" ]; then
+                jq -r '"| " + .repo + " | " + (if .outcome=="success" then "success" else "failed (" + .outcome + ")" end) + " | " +
+                  (if .dry_run then "dry run" elif (.prs|length)==0 then "none" else ([.prs[] | "[#" + (.number|tostring) + "](" + .url + ")"] | join(", ")) end) + " |"' "$f"
+              else
+                echo "| $repo | no result (job did not run/finish) | - |"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
