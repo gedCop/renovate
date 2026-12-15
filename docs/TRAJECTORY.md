@@ -25,6 +25,7 @@ Decisions made with the owner up front:
 | 9 | "Major and security PRs separate from minor/patch" | Replaced `group:all` with a minor/patch/pin/digest group; majors ungrouped and labelled; `vulnerabilityAlerts` own PR (v2.3.0) | Refinement of #8. Message wording ("no major...") was ambiguous; I interpreted it as "keep separate" and flagged it | `renovate-config-validator` |
 | 10 | "Only take packages older than 5 days" | `minimumReleaseAge: '5 days'`, `internalChecksFilter: 'strict'`; security exempt (v2.4.0) | Cooldown against bad fresh releases; security fixes should not wait (my assumption, flagged) | `renovate-config-validator` |
 | 11 | "Semantic commits must be enabled for go version bumps" | `semanticCommits: 'enabled'` (v2.5.0) | Conventional prefixes for version tooling. "go version bumps" interpreted loosely; `gomod` not enabled, flagged | `renovate-config-validator` |
+| 12 | Owner hit two setup problems: token lacked Workflows permission (workspace); `app-id` is deprecated (context) | Switched to `client-id` / secret `RENOVATE_CLIENT_ID`; scoped each token's permissions explicitly, incl. `permission-workflows: write` | Both were facts I did not have: I never scoped the token and used a deprecated input. Deprecation confirmed in `create-github-app-token` v3 `action.yml` | YAML parsed; not run |
 
 ## Mistakes and corrections
 - **Iteration 1 coupled discovery and execution** in one job, so a failure anywhere hurt everything. Fixed in #2.
@@ -36,5 +37,5 @@ Decisions made with the owner up front:
 Verified: `config.js` validates against Renovate's config validator at every revision; workflow and action YAML parse; the opt-in property exists and is `true` only on ruby_renovate, nuget_renovate, npm_renovate (checked via the org API).
 Not verified: no workflow run has happened. Unconfirmed: app secrets exist (secret list returned empty), the `summary` PR detection, `github.action_path` in the nested action, Dependabot-alerts permission for security PRs, and that the minor/patch group and release-age behave as intended against real repos.
 
-## Recommended next step
+## Real runs`nSee [RUNS.md](RUNS.md): run 1 failed (missing `RENOVATE_CLIENT_ID` secret), run 2 failed (requested token permissions not granted), run 3 passed as a dry run.`n`n## Recommended next step
 Merge PR #1, then run Actions, Renovate, Run workflow with `dry_run` on and check the run summary and logs.
