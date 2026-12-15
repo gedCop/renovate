@@ -32,6 +32,11 @@ Files: [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml); co
 - Each matrix job records `{repo, outcome, prs}` (PRs from branches `renovate/*` created since `started_at`; none/"dry run" when `dry_run` is true) and uploads it as artifact `result-<owner>_<repo>`.
 - New `summary` job (`if: always()`) downloads all results and writes a table to the run summary: repository, success/failed, PRs created (linked), and a dry-run banner. Repos whose job never finished show "no result".
 
+## Iteration 5: action bundles Renovate + config
+- Design fix: `renovate-config-action` v1 only placed `config.js`, leaving the workflow to pair it with a Renovate action version. v2 is a composite action that runs `renovatebot/github-action@v48.0.3` itself with `configurationFile: ${{ github.action_path }}/config.js`, so the config always matches the Renovate action version it ships with (pin `@v2`).
+- Inputs: `token`, `repository`, `dry-run`, `log-level`.
+- Workflow now has a single `gedCop/renovate-config-action@v2` step; the separate "Place Renovate config" and direct Renovate steps were removed. `v1` remains tagged but unused.
+
 ## Differences at a glance
 | | Iteration 1 | Iteration 2 |
 |---|---|---|

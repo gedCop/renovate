@@ -7,7 +7,7 @@ Self-hosted [Renovate](https://github.com/renovatebot/github-action) run by GitH
 Set the gedCop organization custom property `enable_renovate` to `true` on the repository. Only those repositories are processed.
 
 ## Configuration
-- Shared config for all repos lives in [gedCop/renovate-config-action](https://github.com/gedCop/renovate-config-action) (`config.js`: bundler, nuget, npm), placed on the runner by that action.
+- Shared config for all repos lives in [gedCop/renovate-config-action](https://github.com/gedCop/renovate-config-action) (`config.js`: bundler, nuget, npm), which bundles and runs the Renovate action with it (pinned via `@v2`).
 - A repository may add its own `renovate.json` to override settings; it is optional.
 
 ## Setup (one time)

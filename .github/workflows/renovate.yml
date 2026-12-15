@@ -89,21 +89,15 @@ jobs:
           private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
           owner: ${{ env.ORG }}
 
-      # Places the shared config.js on the runner; no checkout needed.
-      - name: Place Renovate config
-        id: config
-        uses: gedCop/renovate-config-action@v1
-
+      # The action bundles renovatebot/github-action and its config.js (version-matched).
       - name: Run Renovate for ${{ matrix.repository }}
         id: renovate
-        uses: renovatebot/github-action@v48.0.3
+        uses: gedCop/renovate-config-action@v2
         with:
           token: ${{ steps.app-token.outputs.token }}
-          configurationFile: ${{ steps.config.outputs.config-file }}
-        env:
-          RENOVATE_REPOSITORIES: ${{ matrix.repository }}
-          RENOVATE_DRY_RUN: ${{ inputs.dry_run && 'full' || '' }}
-          LOG_LEVEL: ${{ inputs.log_level || 'info' }}
+          repository: ${{ matrix.repository }}
+          dry-run: ${{ inputs.dry_run }}
+          log-level: ${{ inputs.log_level || 'info' }}
 
       # Record the outcome and the Renovate PRs created during this run.
       - name: Record result
