@@ -1,6 +1,6 @@
 # Work log
 
-Two iterations. Iteration 1 is archived (inactive `.txt`) in [`docs/iteration-1/`](iteration-1/); iteration 2 is the live implementation.
+Ten iterations (see [TRAJECTORY.md](TRAJECTORY.md) for the reasoning, mistakes and verification behind each). The first two: Iteration 1 is archived (inactive `.txt`) in [`docs/iteration-1/`](iteration-1/); iteration 2 is the live implementation.
 
 ## Iteration 1: single job, config from checkout
 Files: [`iteration-1/renovate.yml.txt`](iteration-1/renovate.yml.txt), [`iteration-1/config.js.txt`](iteration-1/config.js.txt) (commit `78bf1fe`).
