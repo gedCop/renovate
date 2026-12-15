@@ -12,8 +12,8 @@ Set the gedCop organization custom property `enable_renovate` to `true` on the r
 
 ## Setup (one time)
 1. Create the org custom property `enable_renovate` (true/false).
-2. Create a GitHub App with read/write on Contents, Pull requests, Issues, Workflows; read on Metadata and Organization custom properties; install it on gedCop.
-3. Add repository secrets `RENOVATE_APP_ID` and `RENOVATE_APP_PRIVATE_KEY`.
+2. Create a GitHub App with read/write on Contents, Pull requests, Issues, Workflows; read on Metadata, Dependabot alerts and Organization custom properties; install it on gedCop.
+3. Add repository secrets `RENOVATE_CLIENT_ID` and `RENOVATE_APP_PRIVATE_KEY`.
 
 See [docs/WORK_LOG.md](docs/WORK_LOG.md) for the build log.
 

@@ -56,6 +56,11 @@ Files: [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml); co
 - `v2.5.0` (`v2` moved): `semanticCommits: 'enabled'` (was `disabled`) so commit/PR titles use conventional prefixes (e.g. `chore(deps):`, `fix(deps):`) that version-bump tooling can read. Validated with `renovate-config-validator`.
 - Note: `gomod` is not in `enabledManagers` (target repos are Ruby/NuGet/npm); add it if Go repos opt in.
 
+## Iteration 11: token fixes found while setting up the App
+- **Workspace issue:** the installation token lacked the Workflows permission, so Renovate could not update workflow files (github-actions manager / digest pinning). The App needs Workflows: write, and the workflow now requests it explicitly (`permission-workflows: write`) along with contents, pull-requests, issues (write), metadata and vulnerability-alerts (read). The discover job's token is scoped to org custom properties (read) and metadata (read) only.
+- **Context issue:** `actions/create-github-app-token` deprecated `app-id` (verified in the v3 `action.yml`: `deprecationMessage: Use 'client-id' instead`). Replaced with `client-id: ${{ secrets.RENOVATE_CLIENT_ID }}`; secret `RENOVATE_APP_ID` is no longer used.
+- Both were gaps in what I was told/knew (my earlier plan and docs listed Workflows RW on the App but never scoped the token, and I used the deprecated input), found by running against the real App rather than by validation.
+
 ## Differences at a glance
 | | Iteration 1 | Iteration 2 |
 |---|---|---|
@@ -66,4 +71,4 @@ Files: [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml); co
 
 ## Manual prerequisites (not automatable here)
 - Org custom property `enable_renovate` (true/false) set to `true` on target repos (done for ruby_renovate, nuget_renovate, npm_renovate).
-- GitHub App (Contents, Pull requests, Issues, Workflows RW; Metadata R; Org custom properties R) installed on gedCop; secrets `RENOVATE_APP_ID`, `RENOVATE_APP_PRIVATE_KEY` on this repo.
+- GitHub App (Contents, Pull requests, Issues, Workflows RW; Metadata R; Dependabot alerts R; Org custom properties R) installed on gedCop; secrets `RENOVATE_CLIENT_ID`, `RENOVATE_APP_PRIVATE_KEY` on this repo.
