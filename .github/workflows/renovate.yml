@@ -27,13 +27,14 @@ env:
   ORG: gedCop
 
 jobs:
-  renovate:
+  # Opt-in: only repos whose org custom property enable_renovate == "true".
+  discover:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
+    outputs:
+      repos: ${{ steps.discover.outputs.repos }}
+      count: ${{ steps.discover.outputs.count }}
     steps:
-      - name: Checkout (for config.js)
-        uses: actions/checkout@v4
-
       - name: Create GitHub App token
         id: app-token
         uses: actions/create-github-app-token@v3
@@ -42,8 +43,7 @@ jobs:
           private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
           owner: ${{ env.ORG }}
 
-      # Opt-in: only repos whose org custom property enable_renovate == "true".
-      - name: Discover opted-in repositories
+      - name: Find opted-in repositories
         id: discover
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -53,19 +53,38 @@ jobs:
             | jq -R -s -c 'split("\n") | map(select(length > 0))')
           echo "Opted-in repositories: $repos"
           echo "repos=$repos" >> "$GITHUB_OUTPUT"
-          if [ "$repos" = "[]" ]; then
-            echo "count=0" >> "$GITHUB_OUTPUT"
-          else
-            echo "count=$(echo "$repos" | jq length)" >> "$GITHUB_OUTPUT"
-          fi
+          echo "count=$(echo "$repos" | jq length)" >> "$GITHUB_OUTPUT"
 
-      - name: Run Renovate
-        if: steps.discover.outputs.count != '0'
+  # One isolated job per repository so a failure in one does not affect the others.
+  renovate:
+    needs: discover
+    if: needs.discover.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        repository: ${{ fromJSON(needs.discover.outputs.repos) }}
+    steps:
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.RENOVATE_APP_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          owner: ${{ env.ORG }}
+
+      # Places the shared config.js on the runner; no checkout needed.
+      - name: Place Renovate config
+        id: config
+        uses: gedCop/renovate-config-action@v1
+
+      - name: Run Renovate for ${{ matrix.repository }}
         uses: renovatebot/github-action@v48.0.3
         with:
           token: ${{ steps.app-token.outputs.token }}
-          configurationFile: config.js
+          configurationFile: ${{ steps.config.outputs.config-file }}
         env:
-          RENOVATE_REPOSITORIES: ${{ steps.discover.outputs.repos }}
+          RENOVATE_REPOSITORIES: ${{ matrix.repository }}
           RENOVATE_DRY_RUN: ${{ inputs.dry_run && 'full' || '' }}
           LOG_LEVEL: ${{ inputs.log_level || 'info' }}

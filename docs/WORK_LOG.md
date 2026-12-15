@@ -13,6 +13,11 @@
 ## Step 3: Docs
 - README documents setup and opt-in.
 
+## Step 4: Two jobs, config action (follow-up)
+- Split into `discover` (finds opted-in repos, outputs JSON list) and `renovate` (matrix, `fail-fast: false`, one job per repo) so one repo's failure doesn't stop others.
+- Moved `config.js` into new repo `gedCop/renovate-config-action` (composite action, tag `v1`) which copies it to `$RUNNER_TEMP` and outputs its path; the workflow no longer checks out. The Renovate action mounts the file by absolute path, so any location works.
+- Removed `config.js` from this repo.
+
 ## Manual prerequisites (not automatable here)
 - Org custom property `enable_renovate` (true/false) set to `true` on target repos.
 - GitHub App (Contents, Pull requests, Issues, Workflows RW; Metadata R; Org custom properties R) installed on gedCop; secrets `RENOVATE_APP_ID`, `RENOVATE_APP_PRIVATE_KEY` on this repo.
