@@ -25,3 +25,6 @@ Three manual (`workflow_dispatch`) runs of the workflow. Run 3 had `dry_run` on,
 
 ## Next
 Run once with `dry_run` off on a low-risk repo, then check the summary table lists the created PRs.
+
+## Run 4 (final, non-dry-run)
+[Run 49610088024](https://github.com/gedCop/renovate/actions/runs/49610088024), commit 8e9b0fa: success (discover, 3 matrix jobs, summary). dry-run false. Real PRs created in all three repos: a pinned/minor-and-patch group PR (#1 each) plus separate PRs for other updates (ruby: actions/checkout v7; nuget: xunit monorepo; npm: jest v27.5.1). Titles use semantic prefix chore(deps). Still unverified: 5-day age filter effect, security PR path, summary table content/PR-detection heuristic.
