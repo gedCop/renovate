@@ -27,6 +27,11 @@ Files: [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml); co
 - Tunable without code changes: repo variable `RENOVATE_MAX_PARALLEL` (scheduled runs) or the `max_parallel` input on manual dispatch (takes precedence). Lower it if you see secondary rate-limit / 403 errors; raise it if runs are slow and limits are healthy.
 - Note: a matrix is capped at 256 jobs by GitHub.
 
+## Iteration 4: run summary
+- `discover` writes the list of discovered repositories to the job summary and outputs `started_at`.
+- Each matrix job records `{repo, outcome, prs}` (PRs from branches `renovate/*` created since `started_at`; none/"dry run" when `dry_run` is true) and uploads it as artifact `result-<owner>_<repo>`.
+- New `summary` job (`if: always()`) downloads all results and writes a table to the run summary: repository, success/failed, PRs created (linked), and a dry-run banner. Repos whose job never finished show "no result".
+
 ## Differences at a glance
 | | Iteration 1 | Iteration 2 |
 |---|---|---|

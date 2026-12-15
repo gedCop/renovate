@@ -38,6 +38,7 @@ jobs:
     outputs:
       repos: ${{ steps.discover.outputs.repos }}
       count: ${{ steps.discover.outputs.count }}
+      started_at: ${{ steps.discover.outputs.started_at }}
     steps:
       - name: Create GitHub App token
         id: app-token
@@ -58,6 +59,13 @@ jobs:
           echo "Opted-in repositories: $repos"
           echo "repos=$repos" >> "$GITHUB_OUTPUT"
           echo "count=$(echo "$repos" | jq length)" >> "$GITHUB_OUTPUT"
+          echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Discovery"
+            echo "Repositories with \`enable_renovate=true\` in ${ORG}: **$(echo "$repos" | jq length)**"
+            echo
+            echo "$repos" | jq -r '.[] | "- " + .'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # One isolated job per repository so a failure in one does not affect the others.
   renovate:
@@ -87,6 +95,7 @@ jobs:
         uses: gedCop/renovate-config-action@v1
 
       - name: Run Renovate for ${{ matrix.repository }}
+        id: renovate
         uses: renovatebot/github-action@v48.0.3
         with:
           token: ${{ steps.app-token.outputs.token }}
@@ -95,3 +104,68 @@ jobs:
           RENOVATE_REPOSITORIES: ${{ matrix.repository }}
           RENOVATE_DRY_RUN: ${{ inputs.dry_run && 'full' || '' }}
           LOG_LEVEL: ${{ inputs.log_level || 'info' }}
+
+      # Record the outcome and the Renovate PRs created during this run.
+      - name: Record result
+        if: always()
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ matrix.repository }}
+          OUTCOME: ${{ steps.renovate.outcome }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          STARTED_AT: ${{ needs.discover.outputs.started_at }}
+        run: |
+          mkdir -p result
+          if [ "$DRY_RUN" = "true" ]; then
+            prs='[]'
+          else
+            prs=$(gh pr list -R "$REPO" --state all --search "head:renovate/ created:>=${STARTED_AT}" \
+              --json number,title,url --limit 100 || echo '[]')
+          fi
+          jq -n --arg repo "$REPO" --arg outcome "$OUTCOME" --arg dry "$DRY_RUN" --argjson prs "$prs" \
+            '{repo:$repo, outcome:$outcome, dry_run:($dry=="true"), prs:$prs}' > result/result.json
+          echo "artifact=${REPO//\//_}" >> "$GITHUB_ENV"
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: result-${{ env.artifact }}
+          path: result/result.json
+
+  # Aggregates every repository result into the run summary.
+  summary:
+    needs: [discover, renovate]
+    if: always() && needs.discover.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download results
+        uses: actions/download-artifact@v8
+        with:
+          pattern: result-*
+          path: results
+          merge-multiple: false
+
+      - name: Write run summary
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          REPOS: ${{ needs.discover.outputs.repos }}
+        run: |
+          {
+            echo "# Renovate run summary"
+            [ "$DRY_RUN" = "true" ] && echo "> **Dry run:** no branches or PRs were created."
+            echo
+            echo "Discovered **$(echo "$REPOS" | jq length)** opted-in repositories."
+            echo
+            echo "| Repository | Result | PRs created |"
+            echo "|---|---|---|"
+            for repo in $(echo "$REPOS" | jq -r '.[]'); do
+              f="results/result-${repo//\//_}/result.json"
+              if [ -f "$f" ]; then
+                jq -r '"| " + .repo + " | " + (if .outcome=="success" then "success" else "failed (" + .outcome + ")" end) + " | " +
+                  (if .dry_run then "dry run" elif (.prs|length)==0 then "none" else ([.prs[] | "[#" + (.number|tostring) + "](" + .url + ")"] | join(", ")) end) + " |"' "$f"
+              else
+                echo "| $repo | no result (job did not run/finish) | - |"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
