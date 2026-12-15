@@ -37,5 +37,5 @@ Decisions made with the owner up front:
 Verified: `config.js` validates against Renovate's config validator at every revision; workflow and action YAML parse; the opt-in property exists and is `true` only on ruby_renovate, nuget_renovate, npm_renovate (checked via the org API).
 Not verified: no workflow run has happened. Unconfirmed: app secrets exist (secret list returned empty), the `summary` PR detection, `github.action_path` in the nested action, Dependabot-alerts permission for security PRs, and that the minor/patch group and release-age behave as intended against real repos.
 
-## Recommended next step
+## Real runs`nSee [RUNS.md](RUNS.md): run 1 failed (missing `RENOVATE_CLIENT_ID` secret), run 2 failed (requested token permissions not granted), run 3 passed as a dry run.`n`n## Recommended next step
 Merge PR #1, then run Actions, Renovate, Run workflow with `dry_run` on and check the run summary and logs.
