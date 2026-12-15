@@ -52,6 +52,10 @@ Files: [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml); co
 - `v2.4.0` (`v2` moved): `minimumReleaseAge: '5 days'` with `internalChecksFilter: 'strict'` so no branch/PR is created for a release younger than 5 days. Security updates (`vulnerabilityAlerts.minimumReleaseAge: null`) are exempt so fixes are not delayed. Validated with `renovate-config-validator`.
 - Note: the age check needs the registry to expose release timestamps; datasources without them are not delayed.
 
+## Iteration 10: semantic commits
+- `v2.5.0` (`v2` moved): `semanticCommits: 'enabled'` (was `disabled`) so commit/PR titles use conventional prefixes (e.g. `chore(deps):`, `fix(deps):`) that version-bump tooling can read. Validated with `renovate-config-validator`.
+- Note: `gomod` is not in `enabledManagers` (target repos are Ruby/NuGet/npm); add it if Go repos opt in.
+
 ## Differences at a glance
 | | Iteration 1 | Iteration 2 |
 |---|---|---|
