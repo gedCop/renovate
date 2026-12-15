@@ -1,23 +1,35 @@
 # Work log
 
-## Step 1: Shared config (`config.js`)
-- Global Renovate config: GitHub platform, no onboarding PRs, `requireConfig: optional` so a repo's `renovate.json` is only an override.
-- Managers limited to bundler, nuget, npm (ruby_renovate, nuget_renovate, npm_renovate).
-- Validation: `renovate-config-validator config.js` -> "Config validated successfully".
+Two iterations. Iteration 1 is archived (inactive `.txt`) in [`docs/iteration-1/`](iteration-1/); iteration 2 is the live implementation.
 
-## Step 2: Workflow (`.github/workflows/renovate.yml`)
-- Schedule `0 21 * * 6` (Saturday 9pm UTC) plus manual dispatch (dry-run, log level).
-- GitHub App token -> queries `/orgs/gedCop/properties/values` for repos with `enable_renovate == true` -> passes them as `RENOVATE_REPOSITORIES`; skips Renovate if none.
-- Runs `renovatebot/github-action@v48.0.3` with `config.js`.
+## Iteration 1: single job, config from checkout
+Files: [`iteration-1/renovate.yml.txt`](iteration-1/renovate.yml.txt), [`iteration-1/config.js.txt`](iteration-1/config.js.txt) (commit `78bf1fe`).
 
-## Step 3: Docs
-- README documents setup and opt-in.
+- **Trigger:** cron `0 21 * * 6` (Saturday 9pm UTC) plus `workflow_dispatch` (dry-run, log level).
+- **Flow:** one `renovate` job: checkout (to get `config.js`) -> GitHub App token -> discover repos with org property `enable_renovate == true` -> one Renovate run over all of them via `RENOVATE_REPOSITORIES`.
+- **Config:** `config.js` in this repo: GitHub platform, no onboarding PRs, `requireConfig: optional` (a repo's `renovate.json` is only an override), managers bundler/nuget/npm.
+- **Validation:** `renovate-config-validator config.js` passed.
+- **Problems found in review:**
+  1. Discovery and Renovate share one job, so a failure in either, or in one repo, affects the whole run.
+  2. Requires a checkout just to obtain the config.
 
-## Step 4: Two jobs, config action (follow-up)
-- Split into `discover` (finds opted-in repos, outputs JSON list) and `renovate` (matrix, `fail-fast: false`, one job per repo) so one repo's failure doesn't stop others.
-- Moved `config.js` into new repo `gedCop/renovate-config-action` (composite action, tag `v1`) which copies it to `$RUNNER_TEMP` and outputs its path; the workflow no longer checks out. The Renovate action mounts the file by absolute path, so any location works.
-- Removed `config.js` from this repo.
+## Iteration 2 (current): discover job + matrix job + config action
+Files: [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml); config in [gedCop/renovate-config-action](https://github.com/gedCop/renovate-config-action) `v1` (commit `59bcfde` here).
+
+- **`discover` job:** app token -> finds opted-in repos -> outputs `repos` (JSON array) and `count`.
+- **`renovate` job:** `needs: discover`, skipped when `count == 0`; matrix over repos with `fail-fast: false`, so each repo runs in isolation and one failure doesn't stop the others.
+- **Config without checkout:** composite action `gedCop/renovate-config-action` copies its bundled `config.js` to `$RUNNER_TEMP/renovate-config/` and outputs `config-file`. `renovatebot/github-action` mounts the file by absolute path, so no workspace is needed.
+- **Removed:** `config.js` from this repo (now only in the action repo).
+- **Validation:** workflow YAML parses.
+
+## Differences at a glance
+| | Iteration 1 | Iteration 2 |
+|---|---|---|
+| Jobs | 1 | 2 (discover + matrix) |
+| Failure isolation | none | per repository |
+| Config source | checkout of this repo | `renovate-config-action@v1` |
+| Checkout needed | yes | no |
 
 ## Manual prerequisites (not automatable here)
-- Org custom property `enable_renovate` (true/false) set to `true` on target repos.
+- Org custom property `enable_renovate` (true/false) set to `true` on target repos (done for ruby_renovate, nuget_renovate, npm_renovate).
 - GitHub App (Contents, Pull requests, Issues, Workflows RW; Metadata R; Org custom properties R) installed on gedCop; secrets `RENOVATE_APP_ID`, `RENOVATE_APP_PRIVATE_KEY` on this repo.
